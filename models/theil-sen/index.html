@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Theil-Sen Estimator &mdash; ML Zoo</title>
+    <meta name="description" content="Interactive deep-dive into the Theil-Sen robust regression estimator with pairwise slope visualization.">
+
+    <style>
+        :root {
+            --bg-primary:#0d1117;--bg-secondary:#161b22;--bg-card:#1c2128;
+            --bg-card-hover:#272d36;--bg-input:#21262d;
+            --text-primary:#e6edf3;--text-secondary:#8b949e;--text-muted:#6e7681;
+            --text-link:#58a6ff;--border-default:#30363d;--border-muted:#21262d;
+            --radius-sm:6px;--radius-md:10px;--transition:.2s ease;
+        }
+        :root[data-theme="light"] {
+            --bg-primary:#ffffff;--bg-secondary:#f6f8fa;--bg-card:#ffffff;
+            --bg-card-hover:#f3f4f6;--bg-input:#f6f8fa;
+            --text-primary:#1f2328;--text-secondary:#656d76;--text-muted:#8b949e;
+            --text-link:#0969da;--border-default:#d0d7de;--border-muted:#d8dee4;
+        }
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+             color:var(--text-primary);background:var(--bg-primary);-webkit-font-smoothing:antialiased;
+             line-height:1.6}
+    </style>
+    <link rel="stylesheet" href="../../css/model.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+    <div class="model-page">
+        <nav class="model-nav">
+            <a href="../../../../" class="model-nav__back">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                Back to ML Zoo
+            </a>
+        </nav>
+
+        <section class="model-hero">
+            <h1 class="model-hero__title">Theil-Sen Estimator</h1>
+            <div class="model-hero__meta">
+                <span class="model-hero__badge" style="background:#58a6ff;color:#fff">Regression</span>
+                <span class="model-hero__badge" style="background:rgba(240,136,62,.15);color:#f0883e">Robust</span>
+                <span class="model-hero__year">Est. 1950</span>
+            </div>
+            <p class="model-hero__desc">
+                Computes the median of slopes over all point pairs, achieving a breakdown point
+                of ~29%. Highly resistant to outliers without any assumptions about error distribution.
+            </p>
+        </section>
+
+        <div class="model-diagram">
+            <div class="model-diagram__controls">
+                <button class="model-diagram__btn" id="btn-ols">Show OLS Comparison</button>
+                <button class="model-diagram__btn" id="btn-pairwise">Show Pairwise Lines</button>
+                <button class="model-diagram__btn" id="btn-residuals">Show Residuals</button>
+                <button class="model-diagram__btn" onclick="MLZoo.diagram.resetZoom()">Reset View</button>
+            </div>
+            <div id="diagram-container"></div>
+            <div id="diagram-stats" style="padding:8px 0 0;font-size:.78rem;color:var(--text-muted)"></div>
+        </div>
+
+        <div class="model-tabs">
+            <button class="model-tab-btn model-tab-btn--active" data-tab="overview">Overview</button>
+            <button class="model-tab-btn" data-tab="howto">How It Works</button>
+            <button class="model-tab-btn" data-tab="math">Math</button>
+            <button class="model-tab-btn" data-tab="code">Code</button>
+            <button class="model-tab-btn" data-tab="references">References</button>
+        </div>
+
+        <div class="model-tab-content model-tab-content--active" id="tab-overview">
+            <div class="model-section">
+                <h2>Overview</h2>
+                <p>
+                    The Theil-Sen estimator is a non-parametric robust regression method. Instead
+                    of minimizing squared residuals (like OLS), it computes the slope as the median
+                    of all pairwise slopes between data points. This makes it highly resistant to
+                    outliers &mdash; up to 29.3% of the data can be corrupted before the estimate breaks down.
+                </p>
+
+                <h3>When to Use</h3>
+                <ul>
+                    <li>Data contains outliers or gross errors in measurements</li>
+                    <li>You need a robust trend estimate without tuning parameters</li>
+                    <li>Sample size is small to moderate (O(n&sup2;) computation)</li>
+                    <li>No distributional assumptions can be made about errors</li>
+                </ul>
+
+                <div class="model-proscons">
+                    <div class="model-pros">
+                        <h4>Pros</h4>
+                        <ul>
+                            <li>High breakdown point (~29%)</li>
+                            <li>No distributional assumptions on errors</li>
+                            <li>No hyperparameters to tune</li>
+                            <li>Provably consistent estimator</li>
+                            <li>Simple and intuitive algorithm</li>
+                        </ul>
+                    </div>
+                    <div class="model-cons">
+                        <h4>Cons</h4>
+                        <ul>
+                            <li>O(n&sup2;) computation for all pairwise slopes</li>
+                            <li>Only applicable to simple linear regression</li>
+                            <li>Lower breakdown than LTS (~50%) or RANSAC</li>
+                            <li>Multivariate extension is complex</li>
+                            <li>Less efficient than OLS when data is truly Gaussian</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="model-tab-content" id="tab-howto">
+            <div class="model-section">
+                <h2>How It Works</h2>
+                <ol style="color:var(--text-secondary);padding-left:20px;margin-bottom:16px">
+                    <li style="margin-bottom:8px">
+                        <strong>Compute all pairwise slopes:</strong> For every pair of points
+                        (i, j), compute slope $m_{ij} = (y_j - y_i) / (x_j - x_i)$.
+                        With $n$ points, there are $\binom{n}{2}$ pairs.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Take the median:</strong> The Theil-Sen slope is the median
+                        of all $\binom{n}{2}$ pairwise slopes.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Compute the intercept:</strong> The intercept is the median
+                        of $y_i - \hat{m} \cdot x_i$ over all data points.
+                    </li>
+                </ol>
+                <p>
+                    Toggle "Show Pairwise Lines" to see a sample of the pairwise slope lines.
+                    The Theil-Sen fit (solid orange) is the median of these slopes &mdash; notice
+                    how outlier-driven slopes are outvoted by the majority of reasonable slopes.
+                </p>
+            </div>
+        </div>
+
+        <div class="model-tab-content" id="tab-math">
+            <div class="model-section">
+                <h2>Key Equations</h2>
+                <div class="model-math">
+                    <div class="model-math__label">Pairwise Slope</div>
+                    <p>$$m_{ij} = \frac{y_j - y_i}{x_j - x_i}, \quad i < j$$</p>
+                </div>
+                <div class="model-math">
+                    <div class="model-math__label">Theil-Sen Slope Estimator</div>
+                    <p>$$\hat{m} = \text{median}\{m_{ij} : 1 \le i < j \le n\}$$</p>
+                </div>
+                <div class="model-math">
+                    <div class="model-math__label">Intercept Estimator</div>
+                    <p>$$\hat{b} = \text{median}\{y_i - \hat{m} \cdot x_i : i = 1, \ldots, n\}$$</p>
+                </div>
+                <div class="model-math">
+                    <div class="model-math__label">Breakdown Point</div>
+                    <p>$$\varepsilon^* = 1 - \sqrt{0.5} \approx 0.293$$</p>
+                    <p>Up to ~29.3% of data points can be arbitrary outliers before the
+                    estimator gives an unbounded result.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="model-tab-content" id="tab-code">
+            <div class="model-section">
+                <h2>scikit-learn</h2>
+                <div class="model-code">
+                    <div class="model-code__label">Python</div>
+                    <pre><code>from sklearn.linear_model import TheilSenRegressor
+from sklearn.metrics import mean_squared_error, r2_score
+
+model = TheilSenRegressor(random_state=42)
+model.fit(X_train, y_train)
+y_pred = model.predict(X_test)
+
+print(f"Slope:     {model.coef_[0]:.4f}")
+print(f"Intercept: {model.intercept_:.4f}")
+print(f"R-squared: {r2_score(y_test, y_pred):.4f}")
+print(f"RMSE:      {mean_squared_error(y_test, y_pred, squared=False):.4f}")</code></pre>
+                </div>
+                <h2>Comparison with OLS</h2>
+                <div class="model-code">
+                    <div class="model-code__label">Python</div>
+                    <pre><code>from sklearn.linear_model import LinearRegression, TheilSenRegressor
+
+ols = LinearRegression().fit(X_train, y_train)
+ts  = TheilSenRegressor().fit(X_train, y_train)
+
+print(f"OLS slope:      {ols.coef_[0]:.4f}, intercept: {ols.intercept_:.4f}")
+print(f"Theil-Sen slope: {ts.coef_[0]:.4f}, intercept: {ts.intercept_:.4f}")
+# Theil-Sen will be closer to the true slope when outliers are present</code></pre>
+                </div>
+            </div>
+        </div>
+
+        <div class="model-tab-content" id="tab-references">
+            <div class="model-section">
+                <h2>Key References</h2>
+                <ul>
+                    <li>Theil, H. (1950). A rank-invariant method of linear and polynomial regression analysis. <em>Indagationes Mathematicae</em>, 12, 85&ndash;91.</li>
+                    <li>Sen, P. K. (1968). Estimates of the regression coefficient based on Kendall&rsquo;s tau. <em>JASA</em>, 63(324), 1379&ndash;1389.</li>
+                    <li>Rousseeuw, P. J. &amp; Leroy, A. M. (1987). <em>Robust Regression and Outlier Detection</em>. Wiley.</li>
+                </ul>
+                <h3>Related Models</h3>
+                <div class="model-related">
+                    <a href="../huber/" class="model-related__link">Huber Regression</a>
+                    <a href="../ransac/" class="model-related__link">RANSAC</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/data.js"></script>
+    <script src="../../js/shared-diagram.js"></script>
+    <script>
+    (function () {
+        var t = localStorage.getItem('mlzoo_theme');
+        if (t) document.documentElement.setAttribute('data-theme', t);
+
+        document.querySelectorAll('.model-tab-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                document.querySelectorAll('.model-tab-btn').forEach(function (b) { b.classList.remove('model-tab-btn--active'); });
+                document.querySelectorAll('.model-tab-content').forEach(function (c) { c.classList.remove('model-tab-content--active'); });
+                btn.classList.add('model-tab-btn--active');
+                document.getElementById('tab-' + btn.getAttribute('data-tab')).classList.add('model-tab-content--active');
+            });
+        });
+
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof renderMathInElement !== 'undefined') {
+                renderMathInElement(document.body, {
+                    delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }]
+                });
+            }
+        });
+
+        var data = window.MLZoo.modelData;
+        MLZoo.diagram.init('#diagram-container', data.config);
+        MLZoo.diagram.drawPoints(data.points);
+        MLZoo.diagram.drawFitLine(data.params.slope, data.params.intercept);
+
+        var showOLS = false, showPairwise = false, showResiduals = false;
+
+        function redraw() {
+            MLZoo.diagram.clear();
+            if (showPairwise) {
+                var g = MLZoo.diagram.getGroup();
+                var scales = MLZoo.diagram.getScales();
+                data.pairwiseLines.forEach(function (pl) {
+                    var xd = data.config.xDomain;
+                    g.append('line')
+                        .attr('class', 'pairwise-line')
+                        .attr('x1', scales.x(xd[0]))
+                        .attr('y1', scales.y(pl.slope * xd[0] + pl.intercept))
+                        .attr('x2', scales.x(xd[1]))
+                        .attr('y2', scales.y(pl.slope * xd[1] + pl.intercept))
+                        .attr('stroke', '#d2a8ff')
+                        .attr('stroke-width', 0.5)
+                        .attr('opacity', 0.2);
+                });
+            }
+            if (showOLS) {
+                MLZoo.diagram.drawFitLine(data.olsParams.slope, data.olsParams.intercept, { color: '#f85149', width: 2, opacity: 0.7 });
+            }
+            MLZoo.diagram.drawFitLine(data.params.slope, data.params.intercept, { color: '#f0883e' });
+            if (showResiduals) {
+                MLZoo.diagram.drawResiduals(data.points, function (x) { return data.params.slope * x + data.params.intercept; });
+            }
+            MLZoo.diagram.drawPoints(data.points);
+        }
+
+        var statsEl = document.getElementById('diagram-stats');
+        if (statsEl) {
+            statsEl.textContent = 'Theil-Sen: y = ' + data.params.slope + 'x + ' + data.params.intercept +
+                '  |  R\u00B2 = ' + data.stats.rSquared + '  |  Pairs = ' + data.stats.numPairs +
+                '  |  Outliers = ' + data.stats.numOutliers;
+        }
+
+        document.getElementById('btn-ols').addEventListener('click', function () {
+            showOLS = !showOLS;
+            this.textContent = showOLS ? 'Hide OLS' : 'Show OLS Comparison';
+            redraw();
+        });
+        document.getElementById('btn-pairwise').addEventListener('click', function () {
+            showPairwise = !showPairwise;
+            this.textContent = showPairwise ? 'Hide Pairwise Lines' : 'Show Pairwise Lines';
+            redraw();
+        });
+        document.getElementById('btn-residuals').addEventListener('click', function () {
+            showResiduals = !showResiduals;
+            this.textContent = showResiduals ? 'Hide Residuals' : 'Show Residuals';
+            redraw();
+        });
+    })();
+    </script>
+</body>
+</html>

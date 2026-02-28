@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Huber Regression — ML Zoo</title>
+    <meta name="description" content="Interactive deep-dive into Huber Regression with D3.js visualization — robust to outliers via the Huber loss.">
+
+    <style>
+        :root {
+            --bg-primary:#0d1117;--bg-secondary:#161b22;--bg-card:#1c2128;
+            --bg-card-hover:#272d36;--bg-input:#21262d;
+            --text-primary:#e6edf3;--text-secondary:#8b949e;--text-muted:#6e7681;
+            --text-link:#58a6ff;--border-default:#30363d;--border-muted:#21262d;
+            --radius-sm:6px;--radius-md:10px;--transition:.2s ease;
+        }
+        :root[data-theme="light"] {
+            --bg-primary:#ffffff;--bg-secondary:#f6f8fa;--bg-card:#ffffff;
+            --bg-card-hover:#f3f4f6;--bg-input:#f6f8fa;
+            --text-primary:#1f2328;--text-secondary:#656d76;--text-muted:#8b949e;
+            --text-link:#0969da;--border-default:#d0d7de;--border-muted:#d8dee4;
+        }
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+             color:var(--text-primary);background:var(--bg-primary);-webkit-font-smoothing:antialiased;
+             line-height:1.6}
+    </style>
+    <link rel="stylesheet" href="../../css/model.css">
+
+    <!-- KaTeX -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+    <!-- D3.js -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+    <div class="model-page">
+
+        <!-- Navigation -->
+        <nav class="model-nav">
+            <a href="../../../../" class="model-nav__back">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M19 12H5M12 19l-7-7 7-7"/>
+                </svg>
+                Back to ML Zoo
+            </a>
+        </nav>
+
+        <!-- Hero -->
+        <section class="model-hero">
+            <h1 class="model-hero__title">Huber Regression</h1>
+            <div class="model-hero__meta">
+                <span class="model-hero__badge" style="background:#f0883e;color:#fff">Regression</span>
+                <span class="model-hero__badge" style="background:rgba(240,136,62,.15);color:#f0883e">Robust</span>
+                <span class="model-hero__year">Est. 1964</span>
+            </div>
+            <p class="model-hero__desc">
+                Uses the Huber loss that is quadratic for small residuals and linear for large ones,
+                reducing outlier influence while retaining efficiency for well-behaved data.
+            </p>
+        </section>
+
+        <!-- Interactive Diagram -->
+        <div class="model-diagram">
+            <div class="model-diagram__controls">
+                <button class="model-diagram__btn" id="btn-toggle-ols">Show OLS Line</button>
+                <button class="model-diagram__btn" id="btn-toggle-residuals">Show Residuals</button>
+                <button class="model-diagram__btn" onclick="MLZoo.diagram.resetZoom()">Reset View</button>
+            </div>
+            <div id="diagram-container"></div>
+            <div id="diagram-stats" style="padding:8px 0 0;font-size:.78rem;color:var(--text-muted)"></div>
+        </div>
+
+        <!-- Sliders -->
+        <div class="model-slider" id="slider-epsilon">
+            <span class="model-slider__label">Epsilon (&epsilon;):</span>
+            <input type="range" class="model-slider__input" min="1.0" max="3.0" step="0.05" value="1.35">
+            <span class="model-slider__value">1.35</span>
+        </div>
+
+        <!-- Tabs -->
+        <div class="model-tabs">
+            <button class="model-tab-btn model-tab-btn--active" data-tab="overview">Overview</button>
+            <button class="model-tab-btn" data-tab="howto">How It Works</button>
+            <button class="model-tab-btn" data-tab="math">Math</button>
+            <button class="model-tab-btn" data-tab="code">Code</button>
+            <button class="model-tab-btn" data-tab="references">References</button>
+        </div>
+
+        <!-- Tab: Overview -->
+        <div class="model-tab-content model-tab-content--active" id="tab-overview">
+            <div class="model-section">
+                <h2>Overview</h2>
+                <p>
+                    Huber Regression is an M-estimator that combines the best properties of squared-error loss
+                    (efficiency under normality) with absolute-error loss (robustness to outliers). The Huber loss
+                    function behaves like squared error for residuals smaller than a threshold &epsilon; and like
+                    absolute error for residuals larger than &epsilon;. This makes it far more resistant to outliers
+                    than ordinary least squares (OLS), which minimizes the sum of squared residuals and can be
+                    heavily distorted by even a few extreme observations.
+                </p>
+
+                <h3>When to Use</h3>
+                <ul>
+                    <li>Your data contains outliers or suspect extreme values</li>
+                    <li>You want a more robust alternative to OLS without discarding data points</li>
+                    <li>Sensor data or measurements that may have occasional erroneous readings</li>
+                    <li>You need a baseline robust regression that is easy to tune (single parameter &epsilon;)</li>
+                </ul>
+
+                <h3>The M-Estimator Concept</h3>
+                <p>
+                    M-estimators generalize maximum likelihood estimation by minimizing a sum of a function
+                    &rho; of the residuals: &sum; &rho;(r<sub>i</sub>). OLS uses &rho;(r) = r&sup2;, while Huber
+                    uses a hybrid: quadratic near zero and linear in the tails. By down-weighting large residuals,
+                    the Huber M-estimator limits the influence any single point can have on the fitted line.
+                </p>
+
+                <div class="model-proscons">
+                    <div class="model-pros">
+                        <h4>Pros</h4>
+                        <ul>
+                            <li>Robust to outliers while retaining near-OLS efficiency for clean data</li>
+                            <li>Smooth loss function &mdash; well-suited for gradient-based optimization</li>
+                            <li>Single tuning parameter (&epsilon;) is intuitive</li>
+                            <li>Converges quickly via IRLS</li>
+                            <li>Works well as a drop-in replacement for OLS</li>
+                        </ul>
+                    </div>
+                    <div class="model-cons">
+                        <h4>Cons</h4>
+                        <ul>
+                            <li>Breakdown point is 0% &mdash; can fail with leverage-point outliers</li>
+                            <li>Requires choosing &epsilon; (default 1.35 works well in practice)</li>
+                            <li>Less robust than RANSAC or Theil-Sen for high outlier contamination</li>
+                            <li>Not scale-invariant without additional normalization</li>
+                            <li>Does not identify which points are outliers (only down-weights them)</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: How It Works -->
+        <div class="model-tab-content" id="tab-howto">
+            <div class="model-section">
+                <h2>How It Works</h2>
+                <p>
+                    Huber Regression works by replacing the squared-error loss of OLS with the Huber loss function.
+                    The key insight is that the loss transitions from quadratic (for small residuals) to linear
+                    (for large residuals) at the threshold &epsilon;. This reduces the influence of outliers because
+                    their contribution to the loss grows linearly rather than quadratically.
+                </p>
+
+                <h3>Huber Loss Transition</h3>
+                <p>
+                    For a residual $r = y_i - \hat{y}_i$, the Huber loss is:
+                </p>
+                <ul>
+                    <li><strong>Quadratic zone</strong> ($|r| \leq \epsilon$): Loss = $\frac{1}{2}r^2$ &mdash; behaves like OLS</li>
+                    <li><strong>Linear zone</strong> ($|r| > \epsilon$): Loss = $\epsilon |r| - \frac{1}{2}\epsilon^2$ &mdash; limits outlier influence</li>
+                </ul>
+
+                <h3>Iteratively Reweighted Least Squares (IRLS)</h3>
+                <p>
+                    The most common algorithm for fitting the Huber model is IRLS:
+                </p>
+                <ol style="color:var(--text-secondary);padding-left:20px;margin-bottom:16px">
+                    <li style="margin-bottom:8px">
+                        <strong>Initialize:</strong> Start with the OLS solution as the initial estimate for $\beta$.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Compute residuals:</strong> Calculate $r_i = y_i - x_i^T\beta$ for each observation.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Compute weights:</strong> Assign weight $w_i = 1$ if $|r_i| \leq \epsilon$,
+                        otherwise $w_i = \epsilon / |r_i|$. Large residuals get smaller weights.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Weighted least squares:</strong> Solve the weighted normal equations
+                        $(X^TWX)\beta = X^TWy$ where $W = \text{diag}(w_1, \ldots, w_n)$.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Iterate:</strong> Repeat steps 2&ndash;4 until convergence (coefficients stabilize).
+                    </li>
+                </ol>
+                <p>
+                    The result is a regression line that naturally down-weights outlying observations, producing
+                    a fit much closer to the true underlying relationship than OLS would achieve.
+                </p>
+            </div>
+        </div>
+
+        <!-- Tab: Math -->
+        <div class="model-tab-content" id="tab-math">
+            <div class="model-section">
+                <h2>Key Equations</h2>
+
+                <div class="model-math">
+                    <div class="model-math__label">Huber Loss Function</div>
+                    <p>$$L_\epsilon(r) = \begin{cases} \frac{1}{2}r^2 & \text{if } |r| \leq \epsilon \\ \epsilon|r| - \frac{1}{2}\epsilon^2 & \text{if } |r| > \epsilon \end{cases}$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Objective</div>
+                    <p>$$\hat{\beta} = \arg\min_\beta \sum_{i=1}^n L_\epsilon\!\bigl(y_i - x_i^T\beta\bigr)$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Influence Function (derivative of &rho;)</div>
+                    <p>$$\psi_\epsilon(r) = \begin{cases} r & \text{if } |r| \leq \epsilon \\ \epsilon \cdot \text{sign}(r) & \text{if } |r| > \epsilon \end{cases}$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Weight Function (for IRLS)</div>
+                    <p>$$w_i = \frac{\psi_\epsilon(r_i)}{r_i} = \begin{cases} 1 & \text{if } |r_i| \leq \epsilon \\ \frac{\epsilon}{|r_i|} & \text{if } |r_i| > \epsilon \end{cases}$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Breakdown Point</div>
+                    <p>The Huber estimator has a breakdown point of <strong>0%</strong>, meaning that
+                    even a single leverage-point outlier can theoretically cause the estimator to break down.
+                    However, in practice, it is highly resistant to vertical outliers (outliers in $y$).</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Asymptotic Relative Efficiency</div>
+                    <p>With $\epsilon = 1.345\sigma$, the Huber estimator achieves 95% asymptotic efficiency
+                    relative to OLS under normality, while providing substantially better performance under
+                    contaminated distributions.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Code -->
+        <div class="model-tab-content" id="tab-code">
+            <div class="model-section">
+                <h2>scikit-learn</h2>
+                <div class="model-code">
+                    <div class="model-code__label">Python</div>
+                    <pre><code>from sklearn.linear_model import HuberRegressor
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import mean_squared_error, r2_score
+
+# Split data
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
+
+# Fit Huber Regressor (epsilon controls robustness)
+model = HuberRegressor(epsilon=1.35, max_iter=100)
+model.fit(X_train, y_train)
+
+# Predict
+y_pred = model.predict(X_test)
+
+# Evaluate
+print(f"Coefficients: {model.coef_}")
+print(f"Intercept:    {model.intercept_:.4f}")
+print(f"R-squared:    {r2_score(y_test, y_pred):.4f}")
+print(f"RMSE:         {mean_squared_error(y_test, y_pred, squared=False):.4f}")
+print(f"Outliers:     {(model.outliers_).sum()} detected")</code></pre>
+                </div>
+
+                <h2>From Scratch (NumPy IRLS)</h2>
+                <div class="model-code">
+                    <div class="model-code__label">Python</div>
+                    <pre><code>import numpy as np
+
+def huber_irls(X, y, epsilon=1.35, max_iter=50, tol=1e-6):
+    """Huber regression via Iteratively Reweighted Least Squares."""
+    ones = np.ones((X.shape[0], 1))
+    X_aug = np.hstack([ones, X])
+    # Initialize with OLS
+    beta = np.linalg.lstsq(X_aug, y, rcond=None)[0]
+
+    for _ in range(max_iter):
+        residuals = y - X_aug @ beta
+        abs_r = np.abs(residuals)
+        # Huber weights
+        weights = np.where(abs_r <= epsilon, 1.0, epsilon / abs_r)
+        W = np.diag(weights)
+        # Weighted least squares
+        beta_new = np.linalg.solve(X_aug.T @ W @ X_aug, X_aug.T @ W @ y)
+        if np.linalg.norm(beta_new - beta) < tol:
+            break
+        beta = beta_new
+
+    return beta  # beta[0] = intercept, beta[1:] = coefficients
+
+beta = huber_irls(X_train, y_train, epsilon=1.35)
+y_pred = np.hstack([np.ones((X_test.shape[0],1)), X_test]) @ beta</code></pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: References -->
+        <div class="model-tab-content" id="tab-references">
+            <div class="model-section">
+                <h2>Key References</h2>
+                <ul>
+                    <li>Huber, P. J. (1964). <em>Robust Estimation of a Location Parameter</em>. Annals of Mathematical Statistics, 35(1), 73&ndash;101.</li>
+                    <li>Huber, P. J. (1973). <em>Robust Regression: Asymptotics, Conjectures and Monte Carlo</em>. Annals of Statistics, 1(5), 799&ndash;821.</li>
+                    <li>Huber, P. J. & Ronchetti, E. M. (2009). <em>Robust Statistics</em>, 2nd edition. Wiley.</li>
+                    <li>Hastie, Tibshirani & Friedman. <em>The Elements of Statistical Learning</em>, Section 7.3.</li>
+                </ul>
+
+                <h3>Related Models</h3>
+                <div class="model-related">
+                    <a href="../ransac/" class="model-related__link">RANSAC Regression</a>
+                    <a href="../theil-sen/" class="model-related__link">Theil-Sen Estimator</a>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/data.js"></script>
+    <script src="../../js/shared-diagram.js"></script>
+
+    <script>
+    (function () {
+        // Theme from localStorage
+        var t = localStorage.getItem('mlzoo_theme');
+        if (t) document.documentElement.setAttribute('data-theme', t);
+
+        // Tab switching
+        document.querySelectorAll('.model-tab-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                document.querySelectorAll('.model-tab-btn').forEach(function (b) {
+                    b.classList.remove('model-tab-btn--active');
+                });
+                document.querySelectorAll('.model-tab-content').forEach(function (c) {
+                    c.classList.remove('model-tab-content--active');
+                });
+                btn.classList.add('model-tab-btn--active');
+                var tab = document.getElementById('tab-' + btn.getAttribute('data-tab'));
+                if (tab) tab.classList.add('model-tab-content--active');
+            });
+        });
+
+        // KaTeX auto-render
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof renderMathInElement !== 'undefined') {
+                renderMathInElement(document.body, {
+                    delimiters: [
+                        { left: '$$', right: '$$', display: true },
+                        { left: '$', right: '$', display: false }
+                    ]
+                });
+            }
+        });
+
+        // Init diagram
+        var data = window.MLZoo.modelData;
+        MLZoo.diagram.init('#diagram-container', data.config);
+        MLZoo.diagram.drawPoints(data.points);
+        MLZoo.diagram.drawFitLine(data.params.slope, data.params.intercept, { color: '#f0883e', cssClass: 'fit-line' });
+        MLZoo.diagram.drawOutlierHighlight(data.points);
+
+        // Stats display
+        function updateStats() {
+            var statsEl = document.getElementById('diagram-stats');
+            if (statsEl) {
+                statsEl.innerHTML =
+                    'Huber: y = ' + data.params.slope + 'x + ' + data.params.intercept +
+                    ' &nbsp;|&nbsp; &epsilon; = ' + data.stats.epsilon +
+                    ' &nbsp;|&nbsp; n = ' + data.stats.n +
+                    ' &nbsp;|&nbsp; Outliers: ' + data.stats.numOutliers;
+            }
+        }
+        updateStats();
+
+        // Toggle OLS line
+        var showOLS = false;
+        document.getElementById('btn-toggle-ols').addEventListener('click', function () {
+            showOLS = !showOLS;
+            this.textContent = showOLS ? 'Hide OLS Line' : 'Show OLS Line';
+            if (showOLS) {
+                MLZoo.diagram.drawFitLine(data.olsParams.slope, data.olsParams.intercept, {
+                    color: '#8b949e',
+                    cssClass: 'ols-line',
+                    dash: '8 4',
+                    opacity: 0.6,
+                    width: 2
+                });
+            } else {
+                d3.selectAll('.ols-line').remove();
+            }
+        });
+
+        // Toggle residuals
+        var showResiduals = false;
+        document.getElementById('btn-toggle-residuals').addEventListener('click', function () {
+            showResiduals = !showResiduals;
+            this.textContent = showResiduals ? 'Hide Residuals' : 'Show Residuals';
+            if (showResiduals) {
+                MLZoo.diagram.drawResiduals(data.points, function (x) {
+                    return data.params.slope * x + data.params.intercept;
+                });
+            } else {
+                d3.selectAll('.residual-line').remove();
+            }
+        });
+
+        // Epsilon slider
+        var slider = document.querySelector('#slider-epsilon input');
+        var sliderVal = document.querySelector('#slider-epsilon .model-slider__value');
+        slider.addEventListener('input', function () {
+            var eps = parseFloat(this.value);
+            sliderVal.textContent = eps.toFixed(2);
+            data.stats.epsilon = eps;
+
+            // Refit Huber with new epsilon
+            var newParams = data.huberFit(data.points, eps);
+            data.params.slope = newParams.slope;
+            data.params.intercept = newParams.intercept;
+
+            // Redraw
+            MLZoo.diagram.drawFitLine(data.params.slope, data.params.intercept, { color: '#f0883e', cssClass: 'fit-line' });
+            if (showResiduals) {
+                MLZoo.diagram.drawResiduals(data.points, function (x) {
+                    return data.params.slope * x + data.params.intercept;
+                });
+            }
+            updateStats();
+        });
+    })();
+    </script>
+</body>
+</html>

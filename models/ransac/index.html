@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RANSAC Regression — ML Zoo</title>
+    <meta name="description" content="Interactive deep-dive into RANSAC Regression with D3.js visualization — Random Sample Consensus for robust fitting.">
+
+    <style>
+        :root {
+            --bg-primary:#0d1117;--bg-secondary:#161b22;--bg-card:#1c2128;
+            --bg-card-hover:#272d36;--bg-input:#21262d;
+            --text-primary:#e6edf3;--text-secondary:#8b949e;--text-muted:#6e7681;
+            --text-link:#58a6ff;--border-default:#30363d;--border-muted:#21262d;
+            --radius-sm:6px;--radius-md:10px;--transition:.2s ease;
+        }
+        :root[data-theme="light"] {
+            --bg-primary:#ffffff;--bg-secondary:#f6f8fa;--bg-card:#ffffff;
+            --bg-card-hover:#f3f4f6;--bg-input:#f6f8fa;
+            --text-primary:#1f2328;--text-secondary:#656d76;--text-muted:#8b949e;
+            --text-link:#0969da;--border-default:#d0d7de;--border-muted:#d8dee4;
+        }
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+             color:var(--text-primary);background:var(--bg-primary);-webkit-font-smoothing:antialiased;
+             line-height:1.6}
+    </style>
+    <link rel="stylesheet" href="../../css/model.css">
+
+    <!-- KaTeX -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+    <!-- D3.js -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+    <div class="model-page">
+
+        <!-- Navigation -->
+        <nav class="model-nav">
+            <a href="../../../../" class="model-nav__back">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M19 12H5M12 19l-7-7 7-7"/>
+                </svg>
+                Back to ML Zoo
+            </a>
+        </nav>
+
+        <!-- Hero -->
+        <section class="model-hero">
+            <h1 class="model-hero__title">RANSAC Regression</h1>
+            <div class="model-hero__meta">
+                <span class="model-hero__badge" style="background:#f0883e;color:#fff">Regression</span>
+                <span class="model-hero__badge" style="background:rgba(240,136,62,.15);color:#f0883e">Robust</span>
+                <span class="model-hero__year">Est. 1981</span>
+            </div>
+            <p class="model-hero__desc">
+                Random Sample Consensus iteratively fits models to random subsets, identifying inliers
+                and rejecting outliers to produce a robust fit even under heavy contamination.
+            </p>
+        </section>
+
+        <!-- Interactive Diagram -->
+        <div class="model-diagram">
+            <div class="model-diagram__controls">
+                <button class="model-diagram__btn" id="btn-toggle-iterations">Show Iterations</button>
+                <button class="model-diagram__btn" id="btn-toggle-inliers">Show Inliers</button>
+                <button class="model-diagram__btn" id="btn-toggle-residuals">Show Residuals</button>
+                <button class="model-diagram__btn" onclick="MLZoo.diagram.resetZoom()">Reset View</button>
+            </div>
+            <div id="diagram-container"></div>
+            <div id="diagram-stats" style="padding:8px 0 0;font-size:.78rem;color:var(--text-muted)"></div>
+        </div>
+
+        <!-- Sliders -->
+        <div class="model-slider" id="slider-threshold">
+            <span class="model-slider__label">Residual threshold:</span>
+            <input type="range" class="model-slider__input" min="1.0" max="6.0" step="0.25" value="2.5">
+            <span class="model-slider__value">2.50</span>
+        </div>
+
+        <!-- Tabs -->
+        <div class="model-tabs">
+            <button class="model-tab-btn model-tab-btn--active" data-tab="overview">Overview</button>
+            <button class="model-tab-btn" data-tab="howto">How It Works</button>
+            <button class="model-tab-btn" data-tab="math">Math</button>
+            <button class="model-tab-btn" data-tab="code">Code</button>
+            <button class="model-tab-btn" data-tab="references">References</button>
+        </div>
+
+        <!-- Tab: Overview -->
+        <div class="model-tab-content model-tab-content--active" id="tab-overview">
+            <div class="model-section">
+                <h2>Overview</h2>
+                <p>
+                    RANSAC (Random Sample Consensus) is a powerful iterative algorithm for robust model fitting.
+                    Unlike OLS which uses all data points and is easily distorted by outliers, RANSAC randomly
+                    samples minimal subsets of data, fits a model to each, and then evaluates how many other
+                    points agree with (are inliers of) that model. The model with the most consensus wins, and
+                    outliers are completely excluded from the final fit.
+                </p>
+
+                <h3>When to Use</h3>
+                <ul>
+                    <li>Data contains gross outliers (large deviations, not just noise)</li>
+                    <li>You need to explicitly separate inliers from outliers</li>
+                    <li>Computer vision applications (line/plane fitting with corrupted measurements)</li>
+                    <li>The proportion of outliers is known or can be roughly estimated</li>
+                    <li>A hard rejection of outliers is preferred over soft down-weighting</li>
+                </ul>
+
+                <div class="model-proscons">
+                    <div class="model-pros">
+                        <h4>Pros</h4>
+                        <ul>
+                            <li>Can handle up to ~50% outlier contamination</li>
+                            <li>Completely ignores outliers in the final fit</li>
+                            <li>Provides an explicit inlier/outlier classification</li>
+                            <li>Works with any underlying model (not just linear)</li>
+                            <li>Simple and intuitive algorithm</li>
+                        </ul>
+                    </div>
+                    <div class="model-cons">
+                        <h4>Cons</h4>
+                        <ul>
+                            <li>Non-deterministic &mdash; results can vary between runs</li>
+                            <li>Requires setting a residual threshold (domain knowledge)</li>
+                            <li>Computationally expensive for large datasets or high dimensions</li>
+                            <li>No guarantee of finding the optimal solution</li>
+                            <li>Does not use all inlier data in intermediate iterations</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: How It Works -->
+        <div class="model-tab-content" id="tab-howto">
+            <div class="model-section">
+                <h2>How It Works</h2>
+                <p>
+                    RANSAC follows a hypothesis-and-verify framework. It repeatedly draws random minimal
+                    samples, builds models, and tests them against the full dataset:
+                </p>
+
+                <h3>Random Sampling</h3>
+                <p>
+                    In each iteration, RANSAC selects the minimum number of points required to uniquely
+                    define the model (2 points for a line). A model is fitted to this minimal subset.
+                </p>
+
+                <h3>Consensus Scoring</h3>
+                <p>
+                    Every other data point is tested against the fitted model. Points whose residual falls
+                    below the threshold are classified as <strong>inliers</strong>; the rest are
+                    <strong>outliers</strong>. The number of inliers is the consensus score.
+                </p>
+
+                <h3>Iteration &amp; Selection</h3>
+                <ol style="color:var(--text-secondary);padding-left:20px;margin-bottom:16px">
+                    <li style="margin-bottom:8px">
+                        <strong>Sample:</strong> Randomly select 2 points from the dataset.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Fit:</strong> Compute the line through these two points.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Evaluate:</strong> Count how many of the remaining points have residuals
+                        below the threshold (inliers).
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Update:</strong> If this model has more inliers than the current best, store it.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Repeat:</strong> Continue for a fixed number of iterations (or until a
+                        confidence criterion is met).
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Refit:</strong> Use all inliers of the best model to compute the final
+                        least-squares fit.
+                    </li>
+                </ol>
+                <p>
+                    Toggle "Show Iterations" in the diagram to see the animated sampling process.
+                    Each faded line represents a candidate model from a random pair of points. The
+                    final RANSAC fit (solid orange) is refitted using all inliers of the best consensus set.
+                </p>
+            </div>
+        </div>
+
+        <!-- Tab: Math -->
+        <div class="model-tab-content" id="tab-math">
+            <div class="model-section">
+                <h2>Key Equations</h2>
+
+                <div class="model-math">
+                    <div class="model-math__label">Inlier Classification</div>
+                    <p>$$\text{inlier}_i = \begin{cases} 1 & \text{if } |y_i - \hat{y}_i| < t \\ 0 & \text{otherwise} \end{cases}$$</p>
+                    <p>where $t$ is the residual threshold.</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Consensus Score</div>
+                    <p>$$C(\theta) = \sum_{i=1}^n \mathbb{1}\bigl[|y_i - f_\theta(x_i)| < t\bigr]$$</p>
+                    <p>The model parameters $\theta^*$ with the highest consensus score $C$ are selected.</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Probability of Success</div>
+                    <p>$$P(\text{success}) = 1 - \bigl(1 - w^s\bigr)^k$$</p>
+                    <p>where $w$ is the inlier ratio, $s$ is the sample size (2 for a line), and $k$ is the number of iterations.</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Minimum Iterations</div>
+                    <p>$$k = \frac{\log(1 - p)}{\log(1 - w^s)}$$</p>
+                    <p>To achieve confidence $p$ (e.g., 0.99) of finding a good model with inlier ratio $w$
+                    and sample size $s$. For example, with $w = 0.8$ and $s = 2$:
+                    $k = \frac{\log(0.01)}{\log(1 - 0.64)} \approx 5$ iterations.</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Final Refit</div>
+                    <p>After selecting the best consensus set $\mathcal{I}^*$, the final model is fit by OLS on inliers only:</p>
+                    <p>$$\hat{\beta} = \arg\min_\beta \sum_{i \in \mathcal{I}^*} (y_i - x_i^T\beta)^2$$</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Code -->
+        <div class="model-tab-content" id="tab-code">
+            <div class="model-section">
+                <h2>scikit-learn</h2>
+                <div class="model-code">
+                    <div class="model-code__label">Python</div>
+                    <pre><code>from sklearn.linear_model import RANSACRegressor, LinearRegression
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import mean_squared_error, r2_score
+
+# Split data
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
+
+# Fit RANSAC Regressor
+model = RANSACRegressor(
+    estimator=LinearRegression(),
+    min_samples=0.5,          # minimum fraction of inliers
+    residual_threshold=2.5,   # max residual for inlier classification
+    max_trials=100,           # number of random sampling iterations
+    random_state=42
+)
+model.fit(X_train, y_train)
+
+# Predict
+y_pred = model.predict(X_test)
+
+# Inlier mask (on training data)
+inlier_mask = model.inlier_mask_
+print(f"Inliers:  {inlier_mask.sum()} / {len(inlier_mask)}")
+print(f"R-squared: {r2_score(y_test, y_pred):.4f}")
+print(f"RMSE:      {mean_squared_error(y_test, y_pred, squared=False):.4f}")</code></pre>
+                </div>
+
+                <h2>From Scratch (NumPy)</h2>
+                <div class="model-code">
+                    <div class="model-code__label">Python</div>
+                    <pre><code>import numpy as np
+
+def ransac_regression(X, y, threshold=2.5, max_iter=100, random_state=42):
+    """RANSAC for simple linear regression."""
+    rng = np.random.RandomState(random_state)
+    n = len(X)
+    best_inliers = None
+    best_count = 0
+
+    for _ in range(max_iter):
+        # Random sample of 2 points
+        idx = rng.choice(n, size=2, replace=False)
+        x1, y1 = X[idx[0]], y[idx[0]]
+        x2, y2 = X[idx[1]], y[idx[1]]
+
+        if abs(x2 - x1) < 1e-10:
+            continue
+
+        # Fit line through 2 points
+        slope = (y2 - y1) / (x2 - x1)
+        intercept = y1 - slope * x1
+
+        # Count inliers
+        residuals = np.abs(y - (slope * X + intercept))
+        inlier_mask = residuals < threshold
+
+        if inlier_mask.sum() > best_count:
+            best_count = inlier_mask.sum()
+            best_inliers = inlier_mask
+
+    # Refit on inliers
+    X_in = X[best_inliers].reshape(-1, 1)
+    y_in = y[best_inliers]
+    X_aug = np.hstack([np.ones((len(X_in), 1)), X_in])
+    beta = np.linalg.lstsq(X_aug, y_in, rcond=None)[0]
+
+    return beta, best_inliers  # beta[0]=intercept, beta[1]=slope</code></pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: References -->
+        <div class="model-tab-content" id="tab-references">
+            <div class="model-section">
+                <h2>Key References</h2>
+                <ul>
+                    <li>Fischler, M. A. & Bolles, R. C. (1981). <em>Random Sample Consensus: A Paradigm for Model Fitting with Applications to Image Analysis and Automated Cartography</em>. Communications of the ACM, 24(6), 381&ndash;395.</li>
+                    <li>Torr, P. H. S. & Zisserman, A. (2000). <em>MLESAC: A New Robust Estimator with Application to Estimating Image Geometry</em>. Computer Vision and Image Understanding, 78(1), 138&ndash;156.</li>
+                    <li>Chum, O. & Matas, J. (2005). <em>Matching with PROSAC &mdash; Progressive Sample Consensus</em>. CVPR 2005.</li>
+                    <li>Hastie, Tibshirani & Friedman. <em>The Elements of Statistical Learning</em>.</li>
+                </ul>
+
+                <h3>Related Models</h3>
+                <div class="model-related">
+                    <a href="../huber/" class="model-related__link">Huber Regression</a>
+                    <a href="../theil-sen/" class="model-related__link">Theil-Sen Estimator</a>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/data.js"></script>
+    <script src="../../js/shared-diagram.js"></script>
+
+    <script>
+    (function () {
+        // Theme from localStorage
+        var t = localStorage.getItem('mlzoo_theme');
+        if (t) document.documentElement.setAttribute('data-theme', t);
+
+        // Tab switching
+        document.querySelectorAll('.model-tab-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                document.querySelectorAll('.model-tab-btn').forEach(function (b) {
+                    b.classList.remove('model-tab-btn--active');
+                });
+                document.querySelectorAll('.model-tab-content').forEach(function (c) {
+                    c.classList.remove('model-tab-content--active');
+                });
+                btn.classList.add('model-tab-btn--active');
+                var tab = document.getElementById('tab-' + btn.getAttribute('data-tab'));
+                if (tab) tab.classList.add('model-tab-content--active');
+            });
+        });
+
+        // KaTeX auto-render
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof renderMathInElement !== 'undefined') {
+                renderMathInElement(document.body, {
+                    delimiters: [
+                        { left: '$$', right: '$$', display: true },
+                        { left: '$', right: '$', display: false }
+                    ]
+                });
+            }
+        });
+
+        // Init diagram
+        var data = window.MLZoo.modelData;
+        MLZoo.diagram.init('#diagram-container', data.config);
+        MLZoo.diagram.drawPoints(data.points);
+        MLZoo.diagram.drawFitLine(data.params.slope, data.params.intercept, { color: '#f0883e', cssClass: 'fit-line' });
+        MLZoo.diagram.drawOutlierHighlight(data.points);
+
+        // Stats display
+        function updateStats() {
+            var statsEl = document.getElementById('diagram-stats');
+            if (statsEl) {
+                statsEl.innerHTML =
+                    'RANSAC: y = ' + data.params.slope + 'x + ' + data.params.intercept +
+                    ' &nbsp;|&nbsp; Inliers: ' + data.stats.inlierCount + '/' + data.stats.n +
+                    ' &nbsp;|&nbsp; Threshold: ' + data.stats.threshold +
+                    ' &nbsp;|&nbsp; R&sup2; = ' + data.stats.rSquared;
+            }
+        }
+        updateStats();
+
+        // Toggle iteration animation
+        var showIterations = false;
+        var animTimer = null;
+        document.getElementById('btn-toggle-iterations').addEventListener('click', function () {
+            showIterations = !showIterations;
+            this.textContent = showIterations ? 'Hide Iterations' : 'Show Iterations';
+
+            if (showIterations) {
+                // Animate through iteration history
+                var history = data.iterHistory;
+                var gRef = MLZoo.diagram.getGroup();
+                var scales = MLZoo.diagram.getScales();
+                var xd = data.config.xDomain;
+                var idx = 0;
+
+                function showNextIter() {
+                    if (idx >= history.length) {
+                        // Final: redraw the best fit prominently
+                        MLZoo.diagram.drawFitLine(data.params.slope, data.params.intercept, { color: '#f0883e', cssClass: 'fit-line' });
+                        return;
+                    }
+                    var it = history[idx];
+                    var x1 = xd[0], x2 = xd[1];
+                    gRef.append('line')
+                        .attr('class', 'iteration-line')
+                        .attr('x1', scales.x(x1))
+                        .attr('y1', scales.y(it.slope * x1 + it.intercept))
+                        .attr('x2', scales.x(x2))
+                        .attr('y2', scales.y(it.slope * x2 + it.intercept))
+                        .attr('stroke', '#6e7681')
+                        .attr('stroke-width', 1)
+                        .attr('stroke-dasharray', '4 3')
+                        .attr('opacity', 0)
+                        .transition()
+                        .duration(200)
+                        .attr('opacity', 0.3)
+                        .transition()
+                        .delay(400)
+                        .duration(300)
+                        .attr('opacity', 0.1);
+                    idx++;
+                    animTimer = setTimeout(showNextIter, 300);
+                }
+                showNextIter();
+            } else {
+                if (animTimer) clearTimeout(animTimer);
+                d3.selectAll('.iteration-line').remove();
+            }
+        });
+
+        // Toggle inlier highlights
+        var showInliers = false;
+        document.getElementById('btn-toggle-inliers').addEventListener('click', function () {
+            showInliers = !showInliers;
+            this.textContent = showInliers ? 'Hide Inliers' : 'Show Inliers';
+            if (showInliers) {
+                MLZoo.diagram.drawInlierSubset(data.points, data.inlierMask);
+            } else {
+                d3.selectAll('.inlier-ring').remove();
+            }
+        });
+
+        // Toggle residuals
+        var showResiduals = false;
+        document.getElementById('btn-toggle-residuals').addEventListener('click', function () {
+            showResiduals = !showResiduals;
+            this.textContent = showResiduals ? 'Hide Residuals' : 'Show Residuals';
+            if (showResiduals) {
+                MLZoo.diagram.drawResiduals(data.points, function (x) {
+                    return data.params.slope * x + data.params.intercept;
+                });
+            } else {
+                d3.selectAll('.residual-line').remove();
+            }
+        });
+
+        // Threshold slider
+        var slider = document.querySelector('#slider-threshold input');
+        var sliderVal = document.querySelector('#slider-threshold .model-slider__value');
+        slider.addEventListener('input', function () {
+            var thresh = parseFloat(this.value);
+            sliderVal.textContent = thresh.toFixed(2);
+            data.stats.threshold = thresh;
+
+            // Refit RANSAC with new threshold
+            var result = data.ransacFit(data.points, thresh, 100);
+            data.params.slope = result.slope;
+            data.params.intercept = result.intercept;
+            data.inlierMask = result.inlierMask;
+            data.stats.inlierCount = result.inlierCount;
+            data.iterHistory = result.iterHistory;
+
+            // Redraw
+            MLZoo.diagram.drawFitLine(data.params.slope, data.params.intercept, { color: '#f0883e', cssClass: 'fit-line' });
+            if (showInliers) {
+                d3.selectAll('.inlier-ring').remove();
+                MLZoo.diagram.drawInlierSubset(data.points, data.inlierMask);
+            }
+            if (showResiduals) {
+                MLZoo.diagram.drawResiduals(data.points, function (x) {
+                    return data.params.slope * x + data.params.intercept;
+                });
+            }
+            updateStats();
+        });
+    })();
+    </script>
+</body>
+</html>

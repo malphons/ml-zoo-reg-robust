@@ -1,0 +1,55 @@
+{
+    "schema_version": "1.0",
+    "repo_id": "ml-zoo-reg-robust",
+    "task": "regression",
+    "subcategory": "robust",
+    "label": "Robust Regression",
+    "color_accent": "#f0883e",
+    "models": [
+        {
+            "id": "huber",
+            "name": "Huber Regression",
+            "short_description": "Uses the Huber loss that is quadratic for small residuals and linear for large ones, reducing outlier influence.",
+            "task": "regression",
+            "subcategory": "robust",
+            "tags": ["robust", "outlier-resistant", "Huber-loss", "M-estimator"],
+            "year_introduced": 1964,
+            "key_paper": "Huber (1964)",
+            "complexity": "intermediate",
+            "color_accent": "#f0883e",
+            "use_cases": ["outlier-contaminated data", "robust baseline", "sensor data"],
+            "sklearn_class": "sklearn.linear_model.HuberRegressor",
+            "related_models": ["ols", "ransac", "theil-sen"]
+        },
+        {
+            "id": "ransac",
+            "name": "RANSAC Regression",
+            "short_description": "Random Sample Consensus iteratively fits models to random subsets, identifying inliers and rejecting outliers.",
+            "task": "regression",
+            "subcategory": "robust",
+            "tags": ["robust", "random-sampling", "outlier-detection", "consensus"],
+            "year_introduced": 1981,
+            "key_paper": "Fischler & Bolles (1981)",
+            "complexity": "intermediate",
+            "color_accent": "#f0883e",
+            "use_cases": ["outlier rejection", "computer vision", "corrupted measurements"],
+            "sklearn_class": "sklearn.linear_model.RANSACRegressor",
+            "related_models": ["huber", "theil-sen", "ols"]
+        },
+        {
+            "id": "theil-sen",
+            "name": "Theil-Sen Estimator",
+            "short_description": "Computes the median of slopes over all point pairs, achieving a breakdown point of ~29%.",
+            "task": "regression",
+            "subcategory": "robust",
+            "tags": ["robust", "median-based", "non-parametric", "breakdown-point"],
+            "year_introduced": 1950,
+            "key_paper": "Theil (1950); Sen (1968)",
+            "complexity": "intermediate",
+            "color_accent": "#f0883e",
+            "use_cases": ["environmental data", "trend estimation", "small samples with outliers"],
+            "sklearn_class": "sklearn.linear_model.TheilSenRegressor",
+            "related_models": ["huber", "ransac", "ols"]
+        }
+    ]
+}
